@@ -1,7 +1,6 @@
 import re
 import threading
-from jarvis.paths import RUNTIME
-MODELS = RUNTIME / "speech"
+from jarvis.paths import MODELS, speech_path
 recognizer = None
 _load_lock = threading.Lock()
 
@@ -11,7 +10,7 @@ def _load():
     if recognizer is None:
         import sherpa_onnx as sherpa
         recognizer = sherpa.OfflineRecognizer.from_sense_voice(
-            model=str(MODELS/"model.int8.onnx"), tokens=str(MODELS/"tokens.txt"),
+            model=speech_path(MODELS/"model.int8.onnx"), tokens=speech_path(MODELS/"tokens.txt"),
             num_threads=3, use_itn=True, provider="cpu")
     return recognizer
 
@@ -42,7 +41,7 @@ class Utterances:
         import sherpa_onnx as sherpa
         import soxr
         cfg = sherpa.VadModelConfig()
-        cfg.silero_vad.model = str(MODELS/"silero_vad_v5.onnx")
+        cfg.silero_vad.model = speech_path(MODELS/"silero_vad_v5.onnx")
         cfg.silero_vad.threshold = .5
         cfg.silero_vad.min_silence_duration = .65
         cfg.silero_vad.min_speech_duration = .25

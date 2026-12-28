@@ -1,6 +1,6 @@
-"""Model connection editor. Credentials are only held for the active process."""
+"""Model connection editor. Remembering an endpoint is explicitly opt-in."""
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QLabel, QPushButton
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QLabel, QPushButton, QCheckBox
 from .theme import STYLE, Selector
 from .geometry import WindowSize, DragTitle, constrain
 from PySide6.QtWidgets import QScrollArea, QWidget, QFrame
@@ -56,6 +56,13 @@ class ConnectionDialog(QDialog):
             box.addWidget(QLabel(label,objectName="endpoint"))
             widget.setAccessibleName(label)
             box.addWidget(widget)
+        from jarvis.core.saved_connection import SavedConnection
+        self.saved=SavedConnection(panel.profile.path.parent)
+        self.remember=QCheckBox("仅在此 Windows 账户中加密保存连接")
+        box.addWidget(self.remember)
+        self.forget=QPushButton("清除已保存的连接")
+        self.forget.clicked.connect(self.clear_saved)
+        box.addWidget(self.forget)
         self.note=QLabel(objectName="hint")
         self.note.setWordWrap(True)
         box.addWidget(self.note)
@@ -81,6 +88,7 @@ class ConnectionDialog(QDialog):
         self.verifying=False
         self.provider.currentTextChanged.connect(self.change)
         self.url.textChanged.connect(self.key.clear)
+        self.url.textChanged.connect(lambda _:self.remember.setChecked(False))
         self.finished.connect(lambda _: self.key.clear())
         self.change(self.provider.currentText())
         self.sizing=WindowSize(self,panel,"connection",448,504)
@@ -97,6 +105,23 @@ class ConnectionDialog(QDialog):
         self.key.setPlaceholderText("本机免密服务可留空" if name=="本机服务" else "仅本次运行有效")
         self.note.setText("验证只发送测试消息。连接后会向该地址发送对话及启用的记忆和后台任务。请核对地址。")
 
+    def clear_saved(self):
+        try:
+            self.saved.forget()
+        except OSError:
+            self.error("无法删除，请检查用户目录权限。")
+            return
+        self.key.clear()
+        self.remember.setChecked(False)
+        self.forget.hide()
+        self.note.setText("已清除保存的连接。本次已连接的会话仍可继续。")
+
+    def persist(self, engine):
+        if self.remember.isChecked():
+            self.saved.save(engine.url,engine.model,engine.key)
+        else:
+            self.saved.forget()
+
     def show_for(self,engine):
         if engine.key and engine.url:
             name=next((k for k,(url,_) in PROVIDERS.items() if url==engine.url),"自定义 · OpenAI 兼容")
@@ -104,6 +129,21 @@ class ConnectionDialog(QDialog):
             self.url.setText(engine.url)
             self.model.setEditText(engine.model)
         self.feedback.hide()
+        self.remember.setChecked(False)
+        self.forget.setVisible(self.saved.path.exists())
+        try:
+            stored=self.saved.load()
+        except ValueError as error:
+            stored=None
+            self.error(str(error))
+        if stored and (not engine.key or engine.url==stored[0]):
+            url,model,key=stored
+            name=next((k for k,(base,_) in PROVIDERS.items() if base==url),"自定义 · OpenAI 兼容")
+            self.provider.setCurrentText(name)
+            self.url.setText(url)
+            self.model.setEditText(model)
+            self.key.setText(key)
+            self.remember.setChecked(True)
         self.showNormal()
         constrain(self)
         self.raise_()
@@ -115,7 +155,7 @@ class ConnectionDialog(QDialog):
 
     def checking(self,on):
         self.verifying=on
-        for w in (self.verify,self.key,self.model,self.provider,self.url):
+        for w in (self.verify,self.key,self.model,self.provider,self.url,self.remember,self.forget):
             w.setDisabled(on)
         self.verify.setText("正在验证…" if on else "验证并连接")
         self.feedback.hide()

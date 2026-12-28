@@ -2,7 +2,7 @@
 import os, sys, threading, ctypes, time
 from ctypes import wintypes
 from pathlib import Path
-from jarvis.paths import ROOT
+from jarvis.paths import ROOT, DATA, INSTALLED
 sys.path.insert(0, str(ROOT / ".runtime/client-libs"))
 if sys.stdout is None:
     sys.stdout = sys.stderr = open(os.devnull, "w")
@@ -324,7 +324,8 @@ class Panel(QWidget):
         resize_handles(self)
         self.sizing=WindowSize(self,self,"chat",464,670)
         self.lock(False)
-        welcome=self.engine.identity.welcome()
+        self.first_run=INSTALLED and not self.engine.identity.asked
+        welcome=None if self.first_run else self.engine.identity.welcome()
         self.show_name()
         self.message(welcome or f"你好，我是{self.engine.identity.display}。今天想做些什么？")
         if welcome:
@@ -950,6 +951,11 @@ class Panel(QWidget):
             self.engine=result
             self.engine.desktop_web=True
             self.engine.attach(self.profile)
+            try:
+                self.form.persist(result)
+            except Exception:
+                from PySide6.QtWidgets import QMessageBox
+                QMessageBox.warning(self.form,"已连接","保存设置失败。请检查用户目录权限，之前保存的连接可能仍然存在。")
             self.key.clear()
             self.form.accept()
             name=self.setup.fontMetrics().elidedText(result.model,Qt.ElideRight,119)
@@ -1133,10 +1139,33 @@ class Panel(QWidget):
 if __name__=="__main__":
     app=QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-    panel=Panel()
+    from jarvis.ui.startup import Instance, Welcome
+    from PySide6.QtWidgets import QMessageBox
+    try:
+        instance=Instance(DATA)
+        if not instance.claim():
+            sys.exit(0)
+        panel=Panel()
+    except Exception as exc:
+        QMessageBox.critical(None,"JARVIS",f"无法启动客户端，请检查数据目录 {DATA}。\n{type(exc).__name__}")
+        sys.exit(0)
+    connect_now=False
+    if panel.first_run:
+        intro=Welcome(panel)
+        if not intro.exec():
+            panel.close()
+            sys.exit(0)
+        connect_now=intro.connect_now
+        panel.show_name()
+        panel.reset()
     from jarvis.ui.pet import Pet
     pet=Pet(panel)
     pet.show()
+    instance.activate(pet.reveal)
+    if panel.first_run:
+        pet.reveal()
+        if connect_now:
+            QTimer.singleShot(0,panel.settings)
     from jarvis.voice.recognition import prepare
     QTimer.singleShot(100, panel.tts.warm)
     QTimer.singleShot(800, prepare)

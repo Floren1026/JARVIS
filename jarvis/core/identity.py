@@ -1,12 +1,12 @@
 """Persistent assistant display name, separate from conversation and API settings."""
 from pathlib import Path
-from jarvis.paths import RUNTIME
+from jarvis.paths import DATA
 import json
 import os
 import re
 import tempfile
 
-PROFILE = RUNTIME / "identity.json"
+PROFILE = DATA / "identity.json"
 ASK = "你好，我是你的 AI 助手。想给我取个什么名字？可以直接说名字，或者说“跳过”。"
 SKIP = {"取消", "跳过", "先跳过", "暂时不用", "以后再说", "先不取", "算了", "不用了", "不改了", "先不改"}
 VALID = re.compile(r"[\u3400-\u9fffA-Za-z0-9][\u3400-\u9fffA-Za-z0-9 ·_-]{0,19}")

@@ -2,7 +2,7 @@
 from contextlib import closing
 from threading import Lock, Thread
 from queue import Queue, Empty, Full
-from .recognition import MODELS
+from jarvis.paths import MODELS, speech_path
 
 MELO = MODELS / "vits-melo-tts-zh_en"
 MELO_FILES = ("model.onnx", "tokens.txt", "lexicon.txt", "date.fst", "number.fst", "phone.fst")
@@ -25,11 +25,11 @@ def model(sid=0):
         if not available(sid):
             raise FileNotFoundError("Local speech model unavailable")
         if fast:
-            paths = [str(MELO/name) for name in MELO_FILES]
+            paths = [speech_path(MELO/name) for name in MELO_FILES]
             voice = dict(vits=s.OfflineTtsVitsModelConfig(
                 model=paths[0], tokens=paths[1], lexicon=paths[2]))
         else:
-            paths = [str(ROOT/name) for name in FILES]
+            paths = [speech_path(ROOT/name) for name in FILES]
             voice = dict(kokoro=s.OfflineTtsKokoroModelConfig(
                 model=paths[0], voices=paths[1], tokens=paths[2], lexicon=",".join(paths[3:5])))
         config = s.OfflineTtsConfig(

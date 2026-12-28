@@ -25,9 +25,14 @@ with TemporaryDirectory() as d,patch.object(identity,"PROFILE",Path(d)/"identity
             QTest.qWait(40)
             if not p.busy:
                 break
-        QTest.qWait(220)
+        assert not p.busy
         label=p.feed.itemAt(p.feed.count()-1).widget()
         bar=p.area.verticalScrollBar()
+        # Layout and the delayed reveal run on different event-loop ticks.
+        for _ in range(80):
+            QTest.qWait(25)
+            if bar.maximum()>0 and label.height()>p.area.height() and abs(bar.value()-label.y())<16:
+                break
         assert label.text().startswith(body) and label.height()>p.area.height()
         assert bar.value()<bar.maximum() and abs(bar.value()-label.y())<16,(bar.value(),bar.maximum(),label.y())
         assert intro in speak.call_args.args[0] and len(speak.call_args.args[0])<270

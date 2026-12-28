@@ -4,6 +4,7 @@ import sqlite3
 from contextlib import closing
 from uuid import uuid4
 
+from jarvis.paths import INSTALLED
 from .policy import Policy
 from .skills import Skills, SCHEMA as SKILL_SCHEMA
 from .learning import Learner, SCHEMA
@@ -48,7 +49,7 @@ class Profile(Memory):
         self.policy=Policy(data.get("mode","agent"),data.get("disabled",[]))
         self.archive=data.get("archive",False)
         self.recall=data.get("recall",False)
-        self.confirm_actions=data.get("confirm_actions",False)
+        self.confirm_actions=data.get("confirm_actions",INSTALLED)
         self.paper_lookup=data.get("paper_lookup") is True
 
     def save(self,mode,disabled,archive,recall,confirm_actions=None,*,paper_lookup=None):

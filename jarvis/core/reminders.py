@@ -2,9 +2,9 @@
 from datetime import datetime, timedelta
 from contextlib import closing
 import sqlite3
-from jarvis.paths import RUNTIME
+from jarvis.paths import DATA
 
-DB = RUNTIME / "reminders.sqlite3"
+DB = DATA / "reminders.sqlite3"
 RULES = {"once":"仅一次", "daily":"每天", "weekdays":"周一至周五", "weekly":"每周"}
 STAMP = "%Y-%m-%d %H:%M:%S"
 

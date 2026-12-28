@@ -1,7 +1,7 @@
 import hashlib
 import os
 import threading
-from jarvis.paths import ROOT
+from jarvis.paths import ROOT, DATA, INSTALLED
 from jarvis.tools.registry import TOOLS
 
 _factory = None
@@ -9,7 +9,7 @@ _lock = threading.RLock()
 
 
 def load_hermes():
-    home = ROOT / ".runtime" / "standalone-hermes"
+    home = (DATA if INSTALLED else ROOT / ".runtime") / "standalone-hermes"
     home.mkdir(parents=True, exist_ok=True)
     os.environ["HERMES_HOME"] = str(home)
     config = home / "config.yaml"

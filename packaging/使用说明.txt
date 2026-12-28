@@ -1,0 +1,21 @@
+﻿JARVIS 0.1.0 | Windows x64 内测版
+
+启动与首次配置
+打开 JARVIS.exe，取名后可先用本地功能。试试“现在几点了”或“十分钟后提醒我喝水”。保持电脑唤醒、桌宠运行。提醒可能因其他任务而推迟，请勿仅依赖本软件处理紧急事项。
+点击聊天框下方模型名称，选择服务商并验证连接。模型须自行提供，验证和聊天可能产生费用。可以选择用当前 Windows 账户加密保存连接，下次打开连接面板确认后使用。取消勾选后成功连接或点清除可移除已保存连接。
+
+语音与权限
+点击“连续对话”打开麦克风，Esc 停止。请先使用默认的逐步确认模式。语音转写可能出错，确认前核对操作对象。右键桌宠进入控制中心，可限制工具、开关记忆和设置通知授权。仅能摘要收到的 Windows 通知预览。
+Melo 和 Kokoro 在本机朗读。选用晓晓会将普通回复发往微软在线合成。开启 AI 后，聊天输入、近期对话和已启用的记忆可能发往所选服务商。请不要输入密码或机密信息。
+
+维护
+关闭聊天面板前请注意是否需要继续接收提醒。右键桌宠退出，程序关闭后不执行提醒。卸载或更新前请退出 JARVIS。
+用户数据在 %LOCALAPPDATA%\JARVIS\UserData。包括本地偏好、提醒、可选记忆、已保存连接及运行日志。日志可能包含对话信息，请勿对外分享。卸载会保留这个目录。退出后可将整个目录备份，密钥仅供原账户使用。程序与模型在选择的安装目录。
+
+第三方组件
+语音分句参考 Open-LLM-VTuber，许可见 jarvis\voice\LICENSE-Open-LLM-VTuber.txt。Hermes Agent 许可见 .runtime\hermes-agent\LICENSE。MeloTTS 与 Kokoro 的许可在 .runtime\speech 对应模型目录。其他依赖许可见各组件所在目录。
+SenseVoiceSmall 由 FunAudioLLM 团队提供，使用 sherpa-onnx 转换的量化权重。
+https://github.com/FunAudioLLM/SenseVoice
+https://github.com/QwenAudio/SenseVoice/blob/995f3f014d60436dd3f0272b1cad4daa6a46d35c/MODEL_LICENSE.md
+语音检测使用 Silero VAD v5，https://github.com/snakers4/silero-vad
+
