@@ -42,6 +42,13 @@ class ReminderPage(QWidget):
         self.items.setWordWrap(True)
         self.items.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         layout.addWidget(self.items,1)
+        self.voice_states={}
+        self.ack=QPushButton("我知道了")
+        self.replay=QPushButton("重新播报")
+        for btn,fn in ((self.ack,self.confirm_received),(self.replay,self.request_replay)):
+            btn.setAutoDefault(False)
+            btn.clicked.connect(fn)
+            layout.addWidget(btn)
         self.action = QPushButton()
         layout.addWidget(self.action)
         for button in (self.add,self.action):
@@ -58,13 +65,20 @@ class ReminderPage(QWidget):
 
     def refresh(self):
         state = self.filter.currentIndex()
+        current=self.items.currentItem()
+        selected=current.data(Qt.UserRole) if current else None
         self.items.clear()
+        self.ack.setVisible(state==1)
+        self.replay.setVisible(state==1)
+        self.ack.setEnabled(False)
+        self.replay.setEnabled(False)
         self.action.setEnabled(False)
         self.action.setText("取消所选提醒" if state==0 else "10 分钟后再提醒一次")
         self.add.setEnabled(False)
         try:
             self.allowed()
             rows = reminders.entries(state)
+            self.voice_states=reminders.receipts() if state==1 else {}
             self.add.setEnabled(True)
         except ValueError:
             self.items.addItem("请在权限页选择执行模式并启用「管理提醒」。")
@@ -76,14 +90,45 @@ class ReminderPage(QWidget):
             self.items.addItem("这里还没有记录。")
         for alert_id, due, title, rule in rows:
             item = QListWidgetItem(f"{due}   ·   {reminders.RULES[rule]}   ·   #{alert_id}\n{title}")
+            if alert_id in self.voice_states:
+                status,ack=self.voice_states[alert_id]
+                item.setText(item.text()+"\n"+status+" · "+("已确认" if ack else "待确认"))
             item.setData(Qt.UserRole,(alert_id,title,rule))
             self.items.addItem(item)
         if rows:
-            self.items.setCurrentRow(0)
+            self.items.setCurrentRow(next((i for i,row in enumerate(rows) if selected and row[0]==selected[0]),0))
 
     def selection(self, index):
         item = self.items.item(index)
-        self.action.setEnabled(bool(item and item.data(Qt.UserRole)))
+        ref=item.data(Qt.UserRole) if item else None
+        self.action.setEnabled(bool(ref))
+        status=self.voice_states.get(ref[0]) if ref else None
+        self.ack.setEnabled(bool(status and not status[1]))
+        self.replay.setEnabled(bool(status and status[0]!="正在播报"))
+
+    def confirm_received(self):
+        self.receipt_action(False)
+
+    def request_replay(self):
+        self.receipt_action(True)
+
+    def receipt_action(self,replay):
+        item=self.items.currentItem()
+        if self.filter.currentIndex()!=1 or not item or not item.data(Qt.UserRole):
+            return
+        i=item.data(Qt.UserRole)[0]
+        try:
+            self.allowed()
+            if replay:
+                changed=reminders.replay(i)
+                self.update_result("将在空闲时重新播报。" if changed else "请等待当前播报结束。")
+            else:
+                reminders.acknowledge(i)
+                if self.panel.tts.alert_id==i:
+                    self.panel.tts.stop()
+                self.update_result("已确认收到提醒。")
+        except (sqlite3.Error,ValueError):
+            self.notice.setText("暂时无法更新播报状态，请检查权限或稍后重试。")
 
     def update_result(self, result):
         self.notice.setText(result)

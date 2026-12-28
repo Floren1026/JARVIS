@@ -10,7 +10,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 runtime = root / ".runtime"
 dist = root / "dist"
-version = "0.1.0"
+version = "0.2.0"
 revision = "3470c4b9a7ad958cab67fdac4e20fc07449b2149"
 
 

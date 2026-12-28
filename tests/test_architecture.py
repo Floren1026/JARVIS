@@ -1,14 +1,15 @@
 """Check dependency direction, headless startup and registered capabilities."""
 import ast
 import sys
-from jarvis.paths import ROOT, RUNTIME
+from jarvis.paths import ROOT, RUNTIME, DATA, PROFILE_ROOT, active_profile
 from jarvis.runtime.session import Harness
 from jarvis.core.policy import Policy
 from jarvis.core.identity import PROFILE
 from jarvis.core.reminders import DB
 from jarvis.tools.registry import TOOLS
 
-assert PROFILE.parent == DB.parent == RUNTIME == ROOT / ".runtime"
+assert PROFILE_ROOT == RUNTIME == ROOT / ".runtime"
+assert PROFILE.parent == DB.parent == DATA == active_profile(PROFILE_ROOT)
 assert set(TOOLS) == Policy().tools()
 assert "PySide6" not in sys.modules
 assert Harness("", "", "").turn("现在几点了").tools == ("jarvis_clock",)

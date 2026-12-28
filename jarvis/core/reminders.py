@@ -13,7 +13,7 @@ def db():
     DB.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(DB, timeout=2)
     try:
-        if con.execute("PRAGMA user_version").fetchone()[0] == 0:
+        if con.execute("PRAGMA user_version").fetchone()[0] < 2:
             with con:
                 con.execute("BEGIN IMMEDIATE")
                 con.execute("CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -23,7 +23,11 @@ def db():
                     con.execute("ALTER TABLE alerts ADD COLUMN rule TEXT NOT NULL DEFAULT 'once'")
                     con.execute("DROP INDEX IF EXISTS pending")
                 con.execute("CREATE UNIQUE INDEX IF NOT EXISTS pending ON alerts(due,title,rule) WHERE done=0")
-                con.execute("PRAGMA user_version=1")
+                con.execute("CREATE TABLE IF NOT EXISTS delivery(alert_id INTEGER PRIMARY KEY,"
+                            "state TEXT NOT NULL, attempts INTEGER DEFAULT 0, retry_at REAL DEFAULT 0,"
+                            "ack INTEGER DEFAULT 0)")
+                con.execute("CREATE INDEX IF NOT EXISTS delivery_due ON delivery(state,retry_at)")
+                con.execute("PRAGMA user_version=2")
         return con
     except Exception:
         con.close()
@@ -72,7 +76,7 @@ def reminders(command):
         return "已取消提醒。" if changed else "没有找到这个提醒。"
 
 
-def deliver(now, notify):
+def deliver(now, notify, *, queue_audio=False):
     if not DB.exists():
         return
     with closing(db()) as con, con:
@@ -82,15 +86,73 @@ def deliver(now, notify):
         if not row:
             return
         alert_id, due, title, rule = row
+        occurrence=alert_id
         if rule == "once":
             con.execute("UPDATE alerts SET done=1 WHERE id=?", (alert_id,))
         else:
             following = next_due(datetime.fromisoformat(due), rule, now).strftime(STAMP)
-            con.execute("INSERT INTO alerts(due,title,rule,done) VALUES(?,?,?,1)", (due,title,rule))
+            occurrence=con.execute("INSERT INTO alerts(due,title,rule,done) VALUES(?,?,?,1)", (due,title,rule)).lastrowid
             # Keep the series ID stable for voice cancellation.
             con.execute("UPDATE alerts SET due=? WHERE id=?", (following,alert_id))
+        if queue_audio:
+            con.execute("INSERT INTO delivery(alert_id,state) VALUES(?,'queued')",(occurrence,))
         notify("时间到了，该"+title+"了。")
         return title
+
+
+
+# An occurrence is separate from a recurring series. Display, playback and user
+# acknowledgement are independent: a sound device can never confirm a task.
+VOICE_STATUS = {"queued":"等待播报", "playing":"正在播报", "retry":"稍后重试",
+                "played":"已播报", "failed":"语音失败", "stopped":"播报中断"}
+
+
+def receipts():
+    with closing(db()) as con:
+        return {i: (VOICE_STATUS[state], bool(ack)) for i,state,ack in
+                con.execute("SELECT alert_id,state,ack FROM delivery WHERE alert_id IN "
+                            "(SELECT id FROM alerts WHERE done=1 ORDER BY due DESC,id DESC LIMIT 100)")}
+
+
+def acknowledge(alert_id):
+    with closing(db()) as con, con:
+        con.execute("UPDATE delivery SET ack=1 WHERE alert_id=?", (alert_id,))
+
+
+def replay(alert_id):
+    with closing(db()) as con, con:
+        return con.execute("UPDATE delivery SET state='queued',retry_at=0,attempts=0,ack=0 "
+                           "WHERE alert_id=? AND state!='playing'", (alert_id,)).rowcount
+
+
+def claim_audio(now):
+    if not DB.exists():
+        return None
+    with closing(db()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        row=con.execute("SELECT alert_id,title FROM delivery JOIN alerts ON id=alert_id "
+                        "WHERE state IN ('queued','retry') AND ack=0 AND retry_at<=? "
+                        "ORDER BY due,alert_id LIMIT 1",(now,)).fetchone()
+        if row:
+            con.execute("UPDATE delivery SET state='playing',attempts=attempts+1 WHERE alert_id=?",(row[0],))
+        return row
+
+
+def finish_audio(alert_id, outcome, now):
+    if outcome not in ("stopped","failed","played"):
+        raise ValueError("无效的播报结果。")
+    with closing(db()) as con, con:
+        con.execute("UPDATE delivery SET state=CASE WHEN ?='failed' AND attempts<2 AND ack=0 "
+                    "THEN 'retry' ELSE ? END,retry_at=? WHERE alert_id=? AND state='playing'",
+                    (outcome,outcome,now+30,alert_id))
+
+
+def recover_audio():
+    # Called once after the desktop instance lock is acquired.
+    if DB.exists():
+        with closing(db()) as con, con:
+            con.execute("UPDATE delivery SET state=CASE WHEN attempts<2 AND ack=0 THEN 'retry' "
+                        "ELSE 'stopped' END,retry_at=0 WHERE state='playing'")
 
 
 def save_alert(due, title, rule="once"):

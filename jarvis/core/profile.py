@@ -43,6 +43,9 @@ class Profile(Memory):
         with closing(sqlite3.connect(self.path)) as db,db:
             return db.execute(query,values).fetchall()
 
+    def healthy(self):
+        return self.sql("PRAGMA quick_check")==[("ok",)]
+
     def reload(self):
         rows=self.sql("SELECT data FROM settings WHERE id=1")
         data=json.loads(rows[0][0]) if rows else {}

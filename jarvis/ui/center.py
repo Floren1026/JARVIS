@@ -210,6 +210,9 @@ class Center(QDialog):
         from jarvis.ui.inbox_page import InboxPage
         self.inbox_page = InboxPage(panel.inbox)
         self.add_page(self.inbox_page,"消息")
+        from jarvis.ui.data_page import DataPage
+        self.data_page=DataPage(panel)
+        self.add_page(self.data_page,"维护")
         footer=row(box)
         self.notice=hint(footer,"设置仅保存在本机。")
         footer.setStretch(0,1)

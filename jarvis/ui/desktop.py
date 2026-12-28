@@ -2,7 +2,7 @@
 import os, sys, threading, ctypes, time
 from ctypes import wintypes
 from pathlib import Path
-from jarvis.paths import ROOT, DATA, INSTALLED
+from jarvis.paths import ROOT, DATA, INSTALLED, PROFILE_ROOT
 sys.path.insert(0, str(ROOT / ".runtime/client-libs"))
 if sys.stdout is None:
     sys.stdout = sys.stderr = open(os.devnull, "w")
@@ -48,6 +48,7 @@ class Panel(QWidget):
     finished = Signal(str,object)
     report_ready=Signal(int,bool)
     voice_piece=Signal(object,object)
+    reconnected=Signal(int,object)
     def __init__(self):
         super().__init__()
         self.pet=None
@@ -126,6 +127,7 @@ class Panel(QWidget):
         main.setContentsMargins(0,0,0,0)
         main.setSpacing(10)
         self.connect_id=0
+        self.reconnected.connect(self.finish_restore)
         self.form=ConnectionDialog(self)
         self.model=self.form.model
         self.key=self.form.key
@@ -297,6 +299,8 @@ class Panel(QWidget):
         box.addWidget(self.status)
 
         self.tts.fallback.connect(self.status.setText)
+        self.tts.receipt.connect(self.audio_receipt)
+        self.alert_recovered=False
         self.finished.connect(self.done)
         self.alert_timer = QTimer(self,interval=3000)
         self.alert_timer.timeout.connect(self.check_alert)
@@ -689,6 +693,7 @@ class Panel(QWidget):
         self.tts.stop()
         self.expand()
         self.sound_button.setChecked(False)
+        self.connect_id+=1
         self.form.show_for(self.engine)
 
     def message(self,text,user=False):
@@ -771,6 +776,57 @@ class Panel(QWidget):
                 result = exc
             self.finished.emit(kind,result)
         threading.Thread(target=task,daemon=True).start()
+
+    def restore_connection(self):
+        """An explicit opt-in is required. Restore once, never lock out local commands."""
+        if self.engine.key or self.form.isVisible() or self.busy:
+            return
+        try:
+            credentials=self.form.saved.automatic()
+            if not credentials:
+                return
+            from jarvis.engines.connection import chat_settings
+            url,model,key=chat_settings(*credentials)
+        except (ValueError,ConnectionIssue):
+            self.status.setText("无法恢复模型连接，请打开模型设置。")
+            return
+        self.connect_id+=1
+        token=self.connect_id
+        self.status.setText("正在恢复模型连接 · 可继续使用本地功能")
+        def verify():
+            try:
+                direct(url,model,key)
+                response=(url,model,key)
+            except Exception:
+                response=None
+            self.reconnected.emit(token,response)
+        threading.Thread(target=verify,daemon=True).start()
+
+    def finish_restore(self,token,response):
+        if token!=self.connect_id or self.form.isVisible() or self.engine.key:
+            return
+        if self.busy:
+            QTimer.singleShot(300,lambda:self.finish_restore(token,response))
+            return
+        if not response:
+            self.status.setText("自动连接失败 · 本地功能仍可用，点击模型名重试")
+            if self.pet:
+                self.pet.bubble("模型未连接，请检查网络或打开模型设置。")
+            return
+        try:
+            if self.form.saved.automatic()!=response:
+                return
+        except ValueError:
+            return
+        self.engine.url,self.engine.model,self.engine.key=response
+        self.engine.agent=None
+        self.show_model(self.engine)
+        self.status.setText("已自动连接 · "+self.engine.model)
+
+    def show_model(self,engine):
+        name=self.setup.fontMetrics().elidedText(engine.model,Qt.ElideRight,119)
+        self.setup.setText(name+"  ▾")
+        self.setup.setToolTip(engine.model+" · "+engine.url)
 
     def connect_api(self):
         if self.busy:
@@ -958,9 +1014,7 @@ class Panel(QWidget):
                 QMessageBox.warning(self.form,"已连接","保存设置失败。请检查用户目录权限，之前保存的连接可能仍然存在。")
             self.key.clear()
             self.form.accept()
-            name=self.setup.fontMetrics().elidedText(result.model,Qt.ElideRight,119)
-            self.setup.setText(name+"  ▾")
-            self.setup.setToolTip(result.model+" · "+result.url)
+            self.show_model(result)
             if switched and result.url:
                 self.reset()
             else:
@@ -1090,35 +1144,63 @@ class Panel(QWidget):
                 self.talk.pause()
                 self.tts.say(text,private=True)
 
+    def refresh_alerts(self):
+        if isinstance(self.center,Center):
+            self.center.reminder_page.refresh()
+        if self.pet:
+            self.pet.refresh()
+
+    def audio_receipt(self,alert_id,outcome):
+        from jarvis.core import reminders
+        import sqlite3
+        try:
+            reminders.finish_audio(alert_id,outcome,time.time())
+            self.refresh_alerts()
+        except sqlite3.Error:
+            self.status.setText("未能保存播报结果，请检查数据目录。")
+
     def check_alert(self):
-        if (self.center is not None and not isinstance(self.center,Center)) or self.busy or self.overlay is not None or self.talk.heard or self.tts.active():
-            return
-        from jarvis.core.reminders import deliver
+        from jarvis.core import reminders
         from datetime import datetime
         import sqlite3
         def notify(text):
             if not self.pet:
                 self.showNormal()
                 self.expand()
-            else:
-                QTimer.singleShot(0,self.pet.refresh)
             self.message(text)
             QApplication.alert(self)
-            self.talk.pause()
-            if self.tts.can_speak():
-                self.tts.say(text,private=True)
-            else:
-                QApplication.beep()
+        if self.overlay is not None or (self.center is not None and not isinstance(self.center,Center)):
+            return
         try:
-            title = deliver(datetime.now(),notify)
+            if not self.alert_recovered:
+                reminders.recover_audio()
+                self.alert_recovered=True
+            title=reminders.deliver(datetime.now(),notify,queue_audio=True)
             if title:
                 self.engine.heard_alert(title)
-                if isinstance(self.center,Center):
-                    self.center.reminder_page.refresh()
+                self.refresh_alerts()
+            # Poll SAPI completion even when there is no new reminder.
+            if (self.tts.active() or self.busy or self.talk.heard or self.stream is not None
+                    or self.engine.pending or self.form.isVisible()):
+                return
+            pending=reminders.claim_audio(time.time())
+            if pending:
+                i,title=pending
+                self.talk.pause()
+                self.talk.block_echo=True
+                self.engine.heard_alert(title)
+                if not self.tts.can_speak():
+                    QApplication.beep()
+                    self.audio_receipt(i,"failed")
+                    self.status.setText("语音暂不可用，请查看提醒。")
+                    return
+                self.tts.say("时间到了，该"+title+"了。",private=True,alert_id=i)
+                self.refresh_alerts()
         except sqlite3.Error:
             self.status.setText("暂时无法读取提醒，稍后重试。")
 
     def closeEvent(self,event):
+        self.connect_id+=1
         self.inbox.stop()
         self.follow_window.setChecked(False)
         if isinstance(self.center,Center):
@@ -1142,7 +1224,7 @@ if __name__=="__main__":
     from jarvis.ui.startup import Instance, Welcome
     from PySide6.QtWidgets import QMessageBox
     try:
-        instance=Instance(DATA)
+        instance=Instance(PROFILE_ROOT)
         if not instance.claim():
             sys.exit(0)
         panel=Panel()
@@ -1166,6 +1248,8 @@ if __name__=="__main__":
         pet.reveal()
         if connect_now:
             QTimer.singleShot(0,panel.settings)
+    else:
+        QTimer.singleShot(0,panel.restore_connection)
     from jarvis.voice.recognition import prepare
     QTimer.singleShot(100, panel.tts.warm)
     QTimer.singleShot(800, prepare)

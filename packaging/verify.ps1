@@ -9,7 +9,7 @@ if (!(Test-Path -LiteralPath "$target\.runtime\python\python.exe") -or !(Test-Pa
 }
 Push-Location -LiteralPath $target
 try {
-    foreach ($script in 'check_install.py','check_launcher.py') {
+    foreach ($script in 'check_install.py','check_launcher.py','check_upgrade.py') {
         $test=Join-Path $testRoot $script
         & '.runtime\python\python.exe' -E -s -B -X utf8 -c "import sys;exec(compile(open(sys.argv[1],encoding='utf8').read(),sys.argv[1],'exec'))" $test $hermes
         if ($LASTEXITCODE) { throw "Failed: $script" }

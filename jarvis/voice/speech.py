@@ -18,12 +18,14 @@ class Speaker(QObject):
     ready = Signal(int,str,object)
     local_done = Signal(int,str)
     fallback = Signal(str)
+    receipt = Signal(int,str)
 
     def __init__(self):
         super().__init__()
         self.voice = None
         self.online = False
         self.generation = 0
+        self.alert_id = None
         self.waiting = False
         self.playing = None
         self.local = False
@@ -59,17 +61,34 @@ class Speaker(QObject):
         if failed:
             self.fallback.emit("语音合成暂时不可用，切换到 Windows 朗读。")
             self._sapi(failed)
+        else:
+            self._receipt("played")
+
+    def _receipt(self,result):
+        alert_id,self.alert_id=self.alert_id,None
+        if alert_id is not None:
+            self.receipt.emit(alert_id,result)
 
     def active(self):
         if self.local:
-            self.local = not self.voice.WaitUntilDone(0)
+            try:
+                self.local = not self.voice.WaitUntilDone(0)
+                if not self.local:
+                    self._receipt("played")
+            except Exception:
+                self.local=False
+                self._receipt("failed")
         return self.waiting or self.local or (self.playing is not None and self.playing.active)
 
-    def say(self, text, private=False):
+    def say(self, text, private=False, *, alert_id=None):
         self.stop()
+        self.alert_id=alert_id
+        if alert_id is not None:
+            private=True
         text = speech_text(text)
         text = re.sub(r"\[(?:neutral|joy|smirk|sadness|surprise|anger)\]", "", text).strip()
         if not text:
+            self._receipt("failed")
             return
         if self.sid is not None or (private and self.online):
             from .local_tts import play
@@ -108,6 +127,7 @@ class Speaker(QObject):
                 return
             except Exception:
                 pass
+        self._receipt("failed")
         self.fallback.emit("无法朗读，请检查 Windows 语音包。")
 
     def _play(self,token,text,audio):
@@ -129,6 +149,9 @@ class Speaker(QObject):
         self._sapi(text)
 
     def stop(self):
+        if self.local and self.alert_id is not None:
+            self.active()
+        self._receipt("stopped")
         self.generation+=1
         self.waiting=False
         if self.playing is not None:
@@ -136,5 +159,8 @@ class Speaker(QObject):
             sd.stop()
             self.playing=None
         if self.local:
-            self.voice.Speak("",19)
             self.local=False
+            try:
+                self.voice.Speak("",19)
+            except Exception:
+                pass

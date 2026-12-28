@@ -60,6 +60,12 @@ class ConnectionDialog(QDialog):
         self.saved=SavedConnection(panel.profile.path.parent)
         self.remember=QCheckBox("仅在此 Windows 账户中加密保存连接")
         box.addWidget(self.remember)
+        self.auto=QCheckBox("启动时自动验证并连接")
+        self.auto.setToolTip("启动时发送一次验证请求，可能产生费用。连接后待执行的后台报告也会使用此服务。")
+        self.auto.setEnabled(False)
+        self.remember.toggled.connect(self.auto.setEnabled)
+        self.remember.toggled.connect(lambda enabled:None if enabled else self.auto.setChecked(False))
+        box.addWidget(self.auto)
         self.forget=QPushButton("清除已保存的连接")
         self.forget.clicked.connect(self.clear_saved)
         box.addWidget(self.forget)
@@ -118,7 +124,7 @@ class ConnectionDialog(QDialog):
 
     def persist(self, engine):
         if self.remember.isChecked():
-            self.saved.save(engine.url,engine.model,engine.key)
+            self.saved.save(engine.url,engine.model,engine.key,reconnect=self.auto.isChecked())
         else:
             self.saved.forget()
 
@@ -133,6 +139,7 @@ class ConnectionDialog(QDialog):
         self.forget.setVisible(self.saved.path.exists())
         try:
             stored=self.saved.load()
+            reconnect=self.saved.automatic() is not None
         except ValueError as error:
             stored=None
             self.error(str(error))
@@ -144,6 +151,7 @@ class ConnectionDialog(QDialog):
             self.model.setEditText(model)
             self.key.setText(key)
             self.remember.setChecked(True)
+            self.auto.setChecked(reconnect)
         self.showNormal()
         constrain(self)
         self.raise_()
@@ -157,6 +165,7 @@ class ConnectionDialog(QDialog):
         self.verifying=on
         for w in (self.verify,self.key,self.model,self.provider,self.url,self.remember,self.forget):
             w.setDisabled(on)
+        self.auto.setEnabled(not on and self.remember.isChecked())
         self.verify.setText("正在验证…" if on else "验证并连接")
         self.feedback.hide()
 
