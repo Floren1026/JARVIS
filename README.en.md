@@ -32,9 +32,9 @@ Use Windows x64 with at least 3 GB free. The 678 MiB installer bundles Python an
 
 **With an AI assistant** — Give a desktop agent with GitHub access and local PowerShell execution the following instruction. See [AI_INSTALL.md](AI_INSTALL.md) for the full prompt and pinned hashes.
 
-> Install and launch v0.2.0-alpha of https://github.com/Floren1026/JARVIS on this Windows PC. Read AI_INSTALL.md at that tag, verify the script and installer, and run the silent installation. Preserve existing installations. Stop and explain any verification or permission failure.
+> Install and launch v0.2.0-alpha of https://github.com/Floren1026/JARVIS on this Windows PC. Read AI_INSTALL.md on main, use install.ps1 from the v0.2.0-alpha tag, verify the script and installer, and run the silent installation. Preserve existing installations. Stop and explain any verification or permission failure.
 
-**Manual installation** — Find `v0.2.0-alpha` in [GitHub Releases](https://github.com/Floren1026/JARVIS/releases), download `JARVIS-0.2.0-alpha-win64.exe`, verify its [SHA-256](AI_INSTALL.md), then run it. This alpha is unsigned. Private releases require repository access. If the release is unavailable, the assistant should stop and report the missing asset.
+**Manual installation** — Download `JARVIS-0.2.0-alpha-win64.exe` from the [v0.2.0-alpha prerelease](https://github.com/Floren1026/JARVIS/releases/tag/v0.2.0-alpha), verify its [SHA-256](AI_INSTALL.md), then run it. This alpha is unsigned. Accept the repository invitation first. For automatic installation, sign in to GitHub CLI on the target PC with an account that has read access. Testers without repository access can request the offline ZIP and [offline prompt](AI_INSTALL_LOCAL.md) from the distributor.
 
 ### First run
 

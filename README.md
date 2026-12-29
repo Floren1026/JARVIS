@@ -32,9 +32,9 @@ JARVIS 是一个常驻桌面的个人助手。点开桌宠就能说话、打字�
 
 **交给 AI**　把下面这句话发给能够访问 GitHub 并在你电脑上执行 PowerShell 的助手。完整提示词和校验值见 [AI_INSTALL.md](AI_INSTALL.md)。
 
-> 请在这台 Windows 电脑上安装并启动 https://github.com/Floren1026/JARVIS 的 v0.2.0-alpha。读取该版本的 AI_INSTALL.md，按说明核验脚本和安装包并完成静默安装。已有安装请保留，遇到校验失败或权限限制请停止并报告原因。
+> 请在这台 Windows 电脑上安装并启动 https://github.com/Floren1026/JARVIS 的 v0.2.0-alpha。读取 main 分支的 AI_INSTALL.md，使用 v0.2.0-alpha 标签下的 install.ps1，按说明核验脚本和安装包并完成静默安装。已有安装请保留，遇到校验失败或权限限制请停止并报告原因。
 
-**自己安装**　在 [GitHub Releases](https://github.com/Floren1026/JARVIS/releases) 中找到 `v0.2.0-alpha`，下载 `JARVIS-0.2.0-alpha-win64.exe`，核对 [SHA-256](AI_INSTALL.md) 后运行。此测试包尚未签名。私有仓库需要访问权限。若该版本尚未发布，安装助手会停止并报告缺少资源。
+**自己安装**　从 [v0.2.0-alpha 预发行版](https://github.com/Floren1026/JARVIS/releases/tag/v0.2.0-alpha) 下载 `JARVIS-0.2.0-alpha-win64.exe`，核对 [SHA-256](AI_INSTALL.md) 后运行。此测试包尚未签名。这是私有仓库，受邀用户需先接受邀请。使用 AI 自动安装时，请在目标电脑上用有读取权限的账号登录 GitHub CLI。没有仓库权限的测试者可向提供者索取[离线包及安装提示词](AI_INSTALL_LOCAL.md)。
 
 ### 首次使用
 
