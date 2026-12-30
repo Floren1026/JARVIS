@@ -7,7 +7,7 @@ from jarvis.ui.desktop import QApplication,Panel,Qt,Center
 from jarvis.core import identity,reminders,inbox,backup
 from jarvis.core.profile import Profile
 from jarvis.paths import active_profile
-from jarvis.ui.data_page import report
+from jarvis.ui.pages.data import report
 from datetime import datetime,timedelta
 
 app=QApplication([])

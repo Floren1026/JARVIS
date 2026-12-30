@@ -14,7 +14,7 @@ assert set(TOOLS) == Policy().tools()
 assert "PySide6" not in sys.modules
 assert Harness("", "", "").turn("现在几点了").tools == ("jarvis_clock",)
 for layer in ("core","tools","engines","runtime"):
-    for source in (ROOT/"jarvis"/layer).glob("*.py"):
+    for source in (ROOT/"jarvis"/layer).rglob("*.py"):
         tree=ast.parse(source.read_text(encoding="utf8"))
         for node in ast.walk(tree):
             if isinstance(node,ast.ImportFrom):
@@ -26,3 +26,11 @@ for layer in ("core","tools","engines","runtime"):
                 assert node.func.attr!="sql",source
 print("Package boundaries and headless startup passed")
 
+
+# Shared controls cannot reach the session, the current user profile or services.
+for source in (ROOT/"jarvis/ui/components").rglob("*.py"):
+    for node in ast.walk(ast.parse(source.read_text(encoding="utf8"))):
+        if isinstance(node,ast.ImportFrom):
+            assert node.level==0 and (node.module or "").startswith(("PySide6.","jarvis.ui.components.")),source
+        if isinstance(node,ast.Import):
+            assert all(a.name.startswith(("PySide6.","jarvis.ui.components.")) for a in node.names),source

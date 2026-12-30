@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QLabel, QPushButton, QCheckBox
 from .theme import STYLE, Selector
+from .components.controls import PressButton
 from .geometry import WindowSize, DragTitle, constrain
 from PySide6.QtWidgets import QScrollArea, QWidget, QFrame
 from jarvis.engines.connection import chat_settings
@@ -82,7 +83,7 @@ class ConnectionDialog(QDialog):
         buttons=QHBoxLayout()
         buttons.addStretch()
         self.cancel=QPushButton("取消")
-        self.verify=QPushButton("验证并连接",objectName="go")
+        self.verify=PressButton("验证并连接",objectName="go")
         self.verify.setDefault(True)
         self.cancel.setAutoDefault(False)
         self.cancel.clicked.connect(self.reject)
@@ -178,4 +179,3 @@ class ConnectionDialog(QDialog):
         if self.verifying:
             self.parent().cancel_connection()
         super().reject()
-

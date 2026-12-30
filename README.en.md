@@ -1,52 +1,62 @@
-# JARVIS · Personal agent for Windows
+# JARVIS
 
-[简体中文](README.md) · English · [Install with an AI assistant](AI_INSTALL.md) · [Detailed guide in Chinese](GUIDE.zh-CN.md)
+**Personal agent for Windows** · [简体中文](README.md) · [Download](https://github.com/Floren1026/JARVIS/releases/tag/v0.2.0-alpha) · [AI installation](AI_INSTALL.md) · [Development](docs/architecture.md)
 
-**0.2.0 Alpha · Windows x64 · Chinese-first voice and desktop controls**
+JARVIS combines Chinese voice interaction, scheduled reminders and desktop tools in a resident Windows client. You can type or speak a request, supply missing details, review progress and stop pending steps. [Hermes Agent](https://github.com/NousResearch/hermes-agent) connects the client to a model service. Local commands and reminders work without a model connection.
 
-JARVIS lives on your desktop. Talk or type to set reminders, ask questions and run a sequence of actions across Windows apps. [Hermes Agent](https://github.com/NousResearch/hermes-agent) handles model conversations and tools. Speech recognition, default speech synthesis and reminders run locally.
-
-## Try a conversation
-
-> **You**　帮我介绍一下多模态大模型的发展现状。 — Give me an overview of multimodal models.<br>
-> **You**　再去 B 站找一个相关教程播放。 — Find a related tutorial on Bilibili and play it.<br>
-> **You**　十分钟后提醒我做笔记。 — Remind me to take notes in ten minutes.
-
-Connect a model for contextual follow-ups. Use the Chinese phrases above for local commands. Browser actions depend on permissions and page structure. You can review actions and answer follow-up questions in the chat panel. Keep the client running and the PC awake for timely reminders.
-
-## What it can do
-
-| Use case | How it works |
+| Version | Distribution |
 | --- | --- |
-| Voice conversations | Continuous listening, sentence-by-sentence playback and interruption. Local SenseVoice recognition, Melo or Kokoro synthesis, and optional online Xiaoxiao speech |
-| Reminders and briefings | One-time, daily, weekday and weekly reminders with replay, acknowledgement, advance alerts and optional daily briefings |
-| Desktop control | Launch apps, open folders, switch windows and read a selected screen region. Restrict tools individually |
-| Multi-step tasks | Plan the next action based on step results, ask for missing details and show progress. Try “自主执行，打开记事本，在新窗口写入明天上午讨论周报” to write a note in a new Notepad window |
-| Memory and skills | Review, edit and delete saved preferences. Accept learning suggestions explicitly and save supported local workflows of two to five completed steps |
-| Notification summaries | Opt in to local summaries of new Windows notification previews from selected apps, such as WeChat and Outlook. No full inbox access, chat history retrieval or automatic replies |
-| Research | Ask for explanations in chat and optionally search arXiv abstracts. Check the freshness notice when live sources are unavailable |
+| [v0.2.0-alpha](https://github.com/Floren1026/JARVIS/releases/tag/v0.2.0-alpha) | Windows x64 prerelease. The 678 MiB installer includes Python and local speech models |
+| [main](https://github.com/Floren1026/JARVIS/tree/main) | Development branch. The screenshots show the redesigned client on this branch. The 0.2.0 installer retains the earlier interface |
 
-## Install
+<p align="center">
+  <img src="docs/images/chat.png" alt="Chat window with local shortcuts" width="36%">
+  <img src="docs/images/reminders.png" alt="Control Center with reminder creation and status filters" width="61%">
+</p>
 
-Use Windows x64 with at least 3 GB free. The 678 MiB installer bundles Python and local speech models. Bring your own compatible model service for AI chat.
+## Installation and first run
 
-**With an AI assistant** — Give a desktop agent with GitHub access and local PowerShell execution the following instruction. See [AI_INSTALL.md](AI_INSTALL.md) for the full prompt and pinned hashes.
+Use Windows x64 with at least 3 GB free on the destination drive. Allow another 1 GB for the temporary download. This prerelease is unsigned. Verify its digest and keep Windows security controls enabled.
 
-> Install and launch v0.2.0-alpha of https://github.com/Floren1026/JARVIS on this Windows PC. Read AI_INSTALL.md on main, use install.ps1 from the v0.2.0-alpha tag, verify the script and installer, and run the silent installation. Preserve existing installations. Stop and explain any verification or permission failure.
+**AI-assisted installation** — Give the following instruction to an assistant with permission to run PowerShell on the target PC. [AI_INSTALL.md](AI_INSTALL.md) contains the full procedure and script digest.
 
-**Manual installation** — Download `JARVIS-0.2.0-alpha-win64.exe` from the [v0.2.0-alpha prerelease](https://github.com/Floren1026/JARVIS/releases/tag/v0.2.0-alpha), verify its [SHA-256](AI_INSTALL.md), then run it. This alpha is unsigned. Accept the repository invitation first. For automatic installation, sign in to GitHub CLI on the target PC with an account that has read access. Testers without repository access can request the offline ZIP and [offline prompt](AI_INSTALL_LOCAL.md) from the distributor.
+> Install and launch v0.2.0-alpha of https://github.com/Floren1026/JARVIS on this PC. Read AI_INSTALL.md on main, verify the tagged script and installer, run the silent installation and report the result. Preserve existing installations and personal data.
 
-### First run
+**Manual installation** — Download `JARVIS-0.2.0-alpha-win64.exe` from the [prerelease page](https://github.com/Floren1026/JARVIS/releases/tag/v0.2.0-alpha). Compare the SHA-256 output below before running the installer. To upgrade from 0.1.0, exit the desktop companion and back up the entire user directory first.
 
-1. Name your assistant or skip this step, preview a voice and keep step-by-step confirmation enabled. Ask “现在几点了” for the local time.
-2. Click the model name below the chat box. Choose DeepSeek, OpenAI, a local server or a custom OpenAI-compatible endpoint. Enter credentials only in JARVIS. Tool use and planning depend on model support.
-3. Select “连续对话” to start a voice conversation and grant microphone access when needed. Press `Ctrl+M` to interrupt speech or `Esc` to stop. Right-click the desktop companion to open Control Center.
+```powershell
+Get-FileHash .\JARVIS-0.2.0-alpha-win64.exe -Algorithm SHA256
+```
+
+```text
+cc732693ad525989f5653dbab9e8355721ef99493c257dd0f18cfc01c11e595a
+```
+
+1. Choose a name and voice, keep step-by-step confirmation enabled and type “现在几点了” to check the local clock. The interface and local commands are primarily Chinese.
+2. Select the model below the input box. Configure DeepSeek, OpenAI, a local server or a custom OpenAI-compatible endpoint. Enter credentials only in the client. A successful text probe does not guarantee tool calling or structured planning support.
+3. Select “连续对话” to start listening and grant microphone access when needed. Use `Ctrl+M` to interrupt playback and `Esc` to stop. Right-click the companion to manage tools, memory and notification permissions.
+
+## Capabilities and limits
+
+| Module | Supported behavior | Operational limits |
+| --- | --- | --- |
+| Speech | Continuous capture, pause detection, sentence playback and interruption | Local SenseVoiceSmall recognition and Melo or Kokoro synthesis. Xiaoxiao is optional and online. Speakers may cause echo |
+| Research | Contextual follow-ups and optional arXiv abstract retrieval | Requires a model service. Answers without retrieval may be out of date |
+| Desktop and browser | Open apps and folders, switch windows, read a screen region and search sites | Regular links can use your preferred browser. Web control automation uses a separate session that may require sign-in |
+| Multi-step execution | Plan actions, check results, ask for clarification, show progress and stop | An accepted request does not prove the outcome. Stopping cannot undo actions already issued |
+| Reminders | One-time, weekday, daily and weekly schedules, advance alerts, replay and acknowledgement | Keep the PC awake and client running. Playback does not establish task completion |
+| Memory and skills | Manage preferences, accept learning suggestions and reuse completed local workflows | Skills support selected workflows of two to five steps. Recall and learning are separately configurable |
+| Notification summaries | Summarize new Windows notification previews from selected apps locally | Requires permission. No full inbox access, historical chat retrieval or automatic replies |
+
+For example, “自主执行，打开记事本，在新窗口写入明天上午讨论周报” requests a note in a new Notepad window. Ask “查看执行进度” to inspect the steps. If the new window cannot be identified unambiguously, JARVIS stops before typing. See the [Chinese user guide](GUIDE.zh-CN.md) for additional examples.
 
 ## Privacy and maintenance
 
-- The installed app stores user data in `%LOCALAPPDATA%\JARVIS\UserData`. Databases and logs can contain personal information. Credentials stay in memory by default. Saving an encrypted connection under your Windows account and reconnecting at startup are separate choices.
-- Your model provider may receive prompts, transcripts, recent turns, enabled memories and background requests. Usage may incur charges. Online Xiaoxiao sends ordinary reply text to Microsoft. Optional paper searches send keywords to arXiv.
-- Under Control Center → Maintenance (维护), check devices, copy a diagnostic summary or create an encrypted backup. Restore requires the original Windows account on the same PC. Backups are limited to 64 MB and exclude connection credentials, models and logs. Uninstalling preserves personal data.
-- Before upgrading from 0.1.0, exit the companion and manually back up the entire user directory. The automatic script handles fresh installs only. Stopping a plan cannot undo actions already issued. Check the outcome of consequential tasks.
+- Installed profiles live in `%LOCALAPPDATA%\JARVIS\UserData`. Source builds default to `.runtime`. Databases and logs may contain private content. Uninstalling preserves user data.
+- Credentials are session-only by default. Windows account encryption and automatic validation at startup are separate opt-ins.
+- Your model provider may receive input, transcripts, recent context, enabled memories and background requests. Online Xiaoxiao sends ordinary reply text to Microsoft. Paper searches send keywords to arXiv. Third-party fees may apply.
+- Control Center → Maintenance (维护) provides diagnostics and encrypted backups. Restore requires the original Windows account on the same PC. The 64 MB backup limit excludes models, credentials and logs. Keep databases, tokens and signed download links out of public reports.
 
-[Beta guide](packaging/内测指南.txt) · [Acceptance tests](packaging/验收记录-0.2.0.md) · [Source setup, architecture and credits](GUIDE.zh-CN.md)
+## Development and testing
+
+See [architecture, source setup and regression tests](docs/architecture.md), the [pilot guide](packaging/内测指南.txt) and the [0.2.0 acceptance report](packaging/验收记录-0.2.0.md). Sentence segmentation adapts code from [Open-LLM-VTuber](jarvis/voice/LICENSE-Open-LLM-VTuber.txt). See [third-party notices](docs/third-party.md) for component and model sources.

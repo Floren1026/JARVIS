@@ -1,6 +1,6 @@
 from jarvis.ui.desktop import *
 from jarvis.ui.screen import recognize
-from PySide6.QtGui import QImage,QFont
+from PySide6.QtGui import QImage,QFont,QPainter
 import concurrent.futures
 app=QApplication([])
 img=QImage(640,110,QImage.Format_ARGB32)

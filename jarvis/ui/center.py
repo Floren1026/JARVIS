@@ -5,17 +5,19 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QStackedWidget,QL
     QPushButton,QLabel,QLineEdit,QPlainTextEdit,QDateTimeEdit,QListWidget,QMessageBox,QGridLayout)
 from PySide6.QtWidgets import QScrollArea, QFrame
 from jarvis.ui.geometry import WindowSize, DragTitle, constrain
-from jarvis.ui.reminder_page import ReminderPage
-from jarvis.ui.theme import Selector, STYLE, icon
+from jarvis.ui.pages.reminder import ReminderPage
+from jarvis.ui.theme import Selector, STYLE
+from jarvis.ui.components.icons import icon
+from jarvis.ui.components.controls import PressButton
 from jarvis.core.policy import MODES,CAPS
 from jarvis.core.memory import FIELDS
-from jarvis.ui.proactive_page import ProactivePage
-from jarvis.ui.learning_page import LearningPage
-from jarvis.ui.skill_page import SkillPage
+from jarvis.ui.pages.proactive import ProactivePage
+from jarvis.ui.pages.learning import LearningPage
+from jarvis.ui.pages.skill import SkillPage
 
 
 def button(layout,label,fn):
-    b=QPushButton(label)
+    b=PressButton(label)
     b.setAutoDefault(False)
     b.clicked.connect(lambda: fn())
     layout.addWidget(b)
@@ -90,7 +92,7 @@ class Center(QDialog):
         self.tabs=PageStack()
         box.addWidget(self.tabs,1)
         l=self.tab("权限")
-        hint(l,"聊天只交流，计划只给步骤。执行模式默认直接操作，每一步都会检查下方权限。")
+        hint(l,"聊天只交流，计划只给步骤。执行模式按下方权限操作，可选择逐步确认。")
         self.mode=Selector()
         for key,name in MODES.items():
             self.mode.addItem(name,key)
@@ -207,10 +209,10 @@ class Center(QDialog):
         hint(l,"选择独立浏览器可检查播放进度。需要识别、点击或填写控件的自动化任务仍使用单独的临时窗口。")
         button(l,"保存浏览器设置",self.save_browser).setObjectName("go")
         l.addStretch()
-        from jarvis.ui.inbox_page import InboxPage
+        from jarvis.ui.pages.inbox import InboxPage
         self.inbox_page = InboxPage(panel.inbox)
         self.add_page(self.inbox_page,"消息")
-        from jarvis.ui.data_page import DataPage
+        from jarvis.ui.pages.data import DataPage
         self.data_page=DataPage(panel)
         self.add_page(self.data_page,"维护")
         footer=row(box)

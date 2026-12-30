@@ -7,9 +7,8 @@ sys.path.insert(0, str(ROOT / ".runtime/client-libs"))
 if sys.stdout is None:
     sys.stdout = sys.stderr = open(os.devnull, "w")
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QShortcut, QKeySequence, QPixmap
-from PySide6.QtWidgets import (QApplication,QWidget,QLabel,QPushButton,QLineEdit,QVBoxLayout,
-    QHBoxLayout,QFrame,QScrollArea,QCheckBox,QMenu)
+from PySide6.QtGui import QShortcut, QKeySequence
+from PySide6.QtWidgets import QApplication, QWidget
 from jarvis.voice import Speaker, Conversation, transcribe
 from jarvis.runtime.session import Harness
 from jarvis.runtime.spoken import speech_text
@@ -18,30 +17,12 @@ from jarvis.core.policy import MODES
 from jarvis.runtime.reports import run_report
 from jarvis.ui.center import Center
 from jarvis.ui.geometry import WindowSize, constrain, resize_handles, place_handles
-from jarvis.ui.theme import Selector, STYLE, decorate, icon
-from jarvis.ui.composer import ComposerInput, MessageText
-from jarvis.ui.connection_dialog import ConnectionDialog
-from jarvis.ui.orb import sprite
+from jarvis.ui.components.icons import decorate
+from jarvis.ui.chat.layout import build_chat
+from jarvis.ui.chat.composer import MessageText
 from jarvis.engines.connection import direct, ConnectionIssue
 
 URL = "https://api.deepseek.com"
-class CoreBadge(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setFixedSize(31,30)
-        self.phase = 0
-        self.timer = QTimer(self, interval=70)
-        self.timer.timeout.connect(self.tick)
-
-    def tick(self):
-        self.phase += 2
-        self.update()
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.SmoothPixmapTransform)
-        p.drawImage(self.rect(), sprite(self.phase, "busy" if self.timer.isActive() else "idle"))
-        p.end()
 
 
 class Panel(QWidget):
@@ -76,227 +57,7 @@ class Panel(QWidget):
         self.live = None
         self.voice_piece.connect(self.receive_voice)
         self.talk = Conversation(self)
-        self.setStyleSheet(STYLE)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0,0,0,0)
-        panel = QFrame(objectName="panel")
-        outer.addWidget(panel)
-        box = QVBoxLayout(panel)
-        box.setContentsMargins(15,12,15,10)
-        box.setSpacing(8)
-        def row(parent):
-            r = QHBoxLayout()
-            r.setSpacing(7)
-            parent.addLayout(r)
-            return r
-        def button(layout,title,fn,primary=False):
-            b = QPushButton(title)
-            decorate(b,title)
-            if primary:
-                b.setObjectName("go")
-            b.clicked.connect(lambda: fn())
-            layout.addWidget(b)
-            return b
-        def symbol(layout,name,fn,style="icon"):
-            b=button(layout,"",fn)
-            b.setObjectName(style)
-            b.setFixedSize(34,34)
-            decorate(b,name)
-            b.setToolTip(name)
-            return b
-
-        header = row(box)
-        header.setSpacing(2)
-        self.wave = CoreBadge()
-        header.addWidget(self.wave)
-        self.brand=button(header,"给我取名",self.rename)
-        self.brand.setObjectName("brand")
-        self.brand.setMaximumWidth(148)
-        header.addStretch()
-        self.clear=symbol(header,"新对话",self.reset)
-        self.manage=button(header,"管理",self.manage_profile)
-        self.manage.setObjectName("icon")
-        self.manage.setToolTip("控制中心 · 权限、记忆、提醒与学习")
-        self.manage.setText(MODES[self.profile.policy.mode]+" · 管理")
-        self.fold=symbol(header,"收起",self.collapse)
-        symbol(header,"最小化",self.showMinimized)
-        symbol(header,"关闭",self.close,"close")
-        self.body = QWidget()
-        box.addWidget(self.body,1)
-        main = QVBoxLayout(self.body)
-        main.setContentsMargins(0,0,0,0)
-        main.setSpacing(10)
-        self.connect_id=0
-        self.reconnected.connect(self.finish_restore)
-        self.form=ConnectionDialog(self)
-        self.model=self.form.model
-        self.key=self.form.key
-        self.verify=self.form.verify
-        self.form.finished.connect(lambda _:self.entry.setFocus())
-
-        self.tools_menu=QMenu(self)
-        def tool(name,fn,art=None):
-            action=self.tools_menu.addAction(icon(art or name),name)
-            action.triggered.connect(lambda: QTimer.singleShot(0,fn))
-            return action
-        self.scan=tool("框选读屏",self.select_region)
-        self.see=tool("看图",lambda:self.select_region(True))
-        self.tools_menu.addSeparator()
-        self.web=tool("网页控件",lambda:self.send("查看网页控件"))
-        self.window_list=tool("窗口",lambda:self.send("查看窗口"))
-        self.follow_window=self.tools_menu.addAction("跟随当前窗口")
-        self.follow_window.setCheckable(True)
-        self.read_current=tool("读取当前窗口文字",lambda:self.capture_focus(False),"框选读屏")
-        self.see_current=tool("分析当前窗口",lambda:self.capture_focus(True),"看图")
-        self.see_current.setVisible(False)
-        self.read_current.setVisible(False)
-        self.follow_window.toggled.connect(self.toggle_follow)
-        self.focus_timer=QTimer(self,interval=500)
-        self.focus_timer.timeout.connect(self.refresh_focus)
-        self.focus_bar=QWidget()
-        focus_row=QHBoxLayout(self.focus_bar)
-        focus_row.setContentsMargins(4,0,4,0)
-        self.focus_title=QLabel()
-        self.focus_title.setTextFormat(Qt.PlainText)
-        self.focus_title.setMinimumWidth(0)
-        focus_row.addWidget(self.focus_title,1)
-        self.focus_controls=button(focus_row,"查看控件",lambda:self.send("查看当前窗口的控件"))
-        self.focus_close=button(focus_row,"停止跟随",lambda:self.follow_window.setChecked(False))
-        self.focus_bar.hide()
-        main.addWidget(self.focus_bar)
-        self.tools_menu.addSeparator()
-        self.new_goal=tool("自主执行",self.compose_goal)
-        self.goal_report=tool("执行进度",lambda:self.send("查看执行进度"))
-        self.context_report=self.tools_menu.addAction("当前上下文")
-        self.context_report.triggered.connect(lambda:self.send("查看当前上下文"))
-        self.open_skills=tool("技能",lambda:self.manage_profile(show_skills=True))
-        tool("管理",self.manage_profile)
-        self.tools_menu.addAction("停止语音和操作",self.stop)
-
-
-        self.area = QScrollArea()
-        self.area.setWidgetResizable(True)
-        log = QWidget(objectName="log")
-        self.feed = QVBoxLayout(log)
-        self.feed.setContentsMargins(8,8,8,8)
-        self.feed.setSpacing(14)
-        self.feed.addStretch()
-        self.area.setWidget(log)
-        main.addWidget(self.area,1)
-        self.starters=QWidget()
-        welcome_box=QVBoxLayout(self.starters)
-        welcome_box.setContentsMargins(8,0,8,0)
-        welcome_box.setSpacing(12)
-        welcome_box.addStretch(4)
-        logo=QLabel()
-        logo.setPixmap(QPixmap.fromImage(sprite(0,"idle")).scaled(68,65,Qt.KeepAspectRatio,Qt.SmoothTransformation))
-        welcome_box.addWidget(logo,0,Qt.AlignCenter)
-        self.greeting=QLabel(objectName="greeting")
-        self.greeting.setAlignment(Qt.AlignCenter)
-        self.greeting.setTextFormat(Qt.PlainText)
-        self.greeting.setWordWrap(True)
-        welcome_box.addWidget(self.greeting)
-        self.intro_hint=QLabel(objectName="hint")
-        self.intro_hint.setAlignment(Qt.AlignCenter)
-        self.intro_hint.setWordWrap(True)
-        welcome_box.addWidget(self.intro_hint)
-        shortcuts=row(welcome_box)
-        shortcuts.addStretch()
-        for title in ("今日简报","查看提醒","查看记忆"):
-            button(shortcuts,title,lambda title=title:self.send(title)).setObjectName("quick")
-        shortcuts.addStretch()
-        welcome_box.addStretch(5)
-        main.addWidget(self.starters,1)
-        self.confirm = QWidget()
-        approvals = QVBoxLayout(self.confirm)
-        approvals.setContentsMargins(0,0,0,0)
-        self.progress = QFrame(objectName="connection")
-        progress_rows = QVBoxLayout(self.progress)
-        progress_rows.setContentsMargins(12,8,12,8)
-        progress_rows.setSpacing(4)
-        self.goal_line=QLabel()
-        self.goal_line.setTextFormat(Qt.PlainText)
-        self.goal_line.setStyleSheet("font-weight:600")
-        progress_rows.addWidget(self.goal_line)
-        self.step_rows = []
-        for _ in range(5):
-            line = QLabel()
-            line.setTextFormat(Qt.PlainText)
-            progress_rows.addWidget(line)
-            self.step_rows.append(line)
-        self.outlook=QLabel(objectName="hint")
-        self.outlook.setTextFormat(Qt.PlainText)
-        progress_rows.addWidget(self.outlook)
-        approvals.addWidget(self.progress)
-        cr = row(approvals)
-        self.decline = button(cr,"取消",lambda:self.send("/no"))
-        self.approve = button(cr,"确认执行",lambda:self.send(
-            "继续执行" if self.engine.plan and self.engine.plan.resume_page else "/yes"),True)
-        main.addWidget(self.confirm)
-        self.confirm.hide()
-        self.sound=QFrame(objectName="connection")
-        main.addWidget(self.sound)
-        options=QVBoxLayout(self.sound)
-        options.setContentsMargins(14,10,14,12)
-        r=row(options)
-        r.addWidget(QLabel("语音设置",objectName="endpoint"))
-        r.addStretch()
-        self.output=Selector()
-        from jarvis.voice.local_tts import available
-        self.output.addItems(["Windows 朗读","晓晓 · VTuber 在线","Melo · 快速","Kokoro · 男声","Kokoro · 女声"])
-        selected = self.profile.voice_index(2 if available() else 0)
-        self.output.setCurrentIndex(selected)
-        self.tts.select(selected)
-        self.output.setToolTip("Melo 和 Kokoro 在本机合成。晓晓使用与 VTuber 相同的在线语音，普通回复分句发给微软，私密提醒仍在本地朗读。")
-        self.output.currentIndexChanged.connect(self.switch_voice)
-        r.addWidget(self.output)
-        symbol(r,"关闭",lambda:self.sound_button.setChecked(False))
-        r=row(options)
-        self.voice=QCheckBox("朗读")
-        self.voice.setEnabled(self.tts.can_speak())
-        self.voice.toggled.connect(lambda on:None if on else self.tts.stop())
-        self.handsfree=QCheckBox("说完发送")
-        self.handsfree.setToolTip("结束录音后直接发送识别文字。执行模式按权限设置操作。")
-        self.barge=QCheckBox("耳机打断")
-        self.barge.setToolTip("仅戴耳机时开启。朗读时保持监听，说话即打断。外放可能误触发。")
-        for w in (self.voice,self.handsfree,self.barge):
-            r.addWidget(w)
-        preview = QPushButton("试听")
-        preview.clicked.connect(self.preview_voice)
-        r.addWidget(preview)
-        self.sound.hide()
-
-        self.composer=QFrame(objectName="composer")
-        box.addWidget(self.composer)
-        compose=QVBoxLayout(self.composer)
-        compose.setContentsMargins(10,8,9,9)
-        compose.setSpacing(6)
-        self.entry=ComposerInput(self.composer)
-        self.entry.returnPressed.connect(self.send)
-        compose.addWidget(self.entry)
-        controls=row(compose)
-        controls.setSpacing(3)
-        self.tools=symbol(controls,"工具",self.show_tools)
-        self.setup=button(controls,"连接模型  ▾",self.settings)
-        self.setup.setObjectName("modelButton")
-        self.setup.setToolTip("选择模型并连接 API")
-        controls.addStretch()
-        self.sound_button=symbol(controls,"语音设置",lambda:None)
-        self.sound_button.setCheckable(True)
-        self.sound_button.toggled.connect(self.show_sound)
-        self.call=button(controls,"连续对话",self.toggle_call)
-        self.call.setObjectName("call")
-        self.call.setCheckable(True)
-        self.call.setToolTip("持续监听，自动识别并发送。再次点击结束。")
-        self.mic=symbol(controls,"说话",self.record)
-        self.go=symbol(controls,"发送",self.send,"send")
-        self.halt=symbol(controls,"停止",self.stop,"halt")
-        self.entry.textChanged.connect(self.update_send)
-        self.status=QLabel("本地模式  ·  Ctrl+M 说话",objectName="hint")
-        self.status.setTextFormat(Qt.PlainText)
-        self.status.setWordWrap(True)
-        self.status.setAlignment(Qt.AlignCenter)
-        box.addWidget(self.status)
+        build_chat(self)
 
         self.tts.fallback.connect(self.status.setText)
         self.tts.receipt.connect(self.audio_receipt)
@@ -308,7 +69,7 @@ class Panel(QWidget):
         self.service_timer=QTimer(self,interval=15000)
         self.service_timer.timeout.connect(self.check_service)
         self.service_timer.start()
-        from jarvis.ui.inbox_page import InboxMonitor
+        from jarvis.ui.inbox_monitor import InboxMonitor
         self.inbox = InboxMonitor(self)
         self.cutoff = QTimer(self, singleShot=True, interval=30000)
         self.cutoff.timeout.connect(self.record)
@@ -706,6 +467,7 @@ class Panel(QWidget):
         if first:
             naming=self.engine.identity.editing
             self.greeting.setText("想给我取个名字吗？" if naming else "今天想做些什么？")
+            self.starters.actions.setVisible(not naming)
             self.intro_hint.setText("输入或说出名字，也可以说“跳过”。" if naming else
                 "输入问题，或按 Ctrl+M 说话。" if self.engine.key else "可先使用本地工具，连接模型后即可聊天。")
         label=MessageText(self.area.widget(),text,user)
@@ -1254,4 +1016,3 @@ if __name__=="__main__":
     QTimer.singleShot(100, panel.tts.warm)
     QTimer.singleShot(800, prepare)
     sys.exit(app.exec())
-

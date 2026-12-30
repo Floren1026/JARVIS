@@ -40,7 +40,7 @@ with TemporaryDirectory() as folder,patch.object(reminders,"DB",Path(folder)/"al
     now=datetime.now().replace(hour=8,minute=30,second=0,microsecond=0)+timedelta(days=1)
     reminders.save_alert((now+timedelta(minutes=30)).strftime(reminders.STAMP),"参加项目例会")
     reminders.save_alert((now+timedelta(hours=5)).strftime(reminders.STAMP),"检查语音识别效果")
-    with patch("jarvis.ui.proactive_page.datetime") as clock:
+    with patch("jarvis.ui.pages.proactive.datetime") as clock:
         clock.now.return_value=now
         page.preview()
     shot("service")

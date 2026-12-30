@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineE
                                QMessageBox)
 from jarvis.core import reminders
 from jarvis.ui.theme import Selector
+from jarvis.ui.components.controls import Segments, PressButton
 
 
 class ReminderPage(QWidget):
@@ -28,15 +29,14 @@ class ReminderPage(QWidget):
         for key, label in reminders.RULES.items():
             self.rule.addItem(label,key)
         row.addWidget(self.rule,1)
-        self.add = QPushButton("添加提醒", objectName="go")
+        self.add = PressButton("添加提醒", objectName="go")
         row.addWidget(self.add)
         layout.addLayout(row)
         self.notice = QLabel("选择首次提醒时间。到点播报需保持客户端运行。",objectName="hint")
         self.notice.setWordWrap(True)
         self.notice.setTextFormat(Qt.PlainText)
         layout.addWidget(self.notice)
-        self.filter = Selector()
-        self.filter.addItems(["待提醒","已提醒","已取消"])
+        self.filter = Segments(["待提醒", "已提醒", "已取消"], "提醒状态")
         layout.addWidget(self.filter)
         self.items = QListWidget()
         self.items.setWordWrap(True)
@@ -45,10 +45,12 @@ class ReminderPage(QWidget):
         self.voice_states={}
         self.ack=QPushButton("我知道了")
         self.replay=QPushButton("重新播报")
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
         for btn,fn in ((self.ack,self.confirm_received),(self.replay,self.request_replay)):
             btn.setAutoDefault(False)
             btn.clicked.connect(fn)
-            layout.addWidget(btn)
+            actions.addWidget(btn, 1)
         self.action = QPushButton()
         layout.addWidget(self.action)
         for button in (self.add,self.action):
@@ -89,7 +91,7 @@ class ReminderPage(QWidget):
         if not rows:
             self.items.addItem("这里还没有记录。")
         for alert_id, due, title, rule in rows:
-            item = QListWidgetItem(f"{due}   ·   {reminders.RULES[rule]}   ·   #{alert_id}\n{title}")
+            item = QListWidgetItem(f"{title}\n{due}   ·   {reminders.RULES[rule]}   ·   #{alert_id}")
             if alert_id in self.voice_states:
                 status,ack=self.voice_states[alert_id]
                 item.setText(item.text()+"\n"+status+" · "+("已确认" if ack else "待确认"))

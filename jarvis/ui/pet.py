@@ -146,15 +146,15 @@ class Pet(QWidget):
         for i in range(6,0,-1):
             p.setBrush(QColor(13,35,74,6))
             p.drawRoundedRect(QRectF(13-i,154-i*.6,150+2*i,49+1.3*i),26,26)
-        p.setPen(QPen(QColor("#dadada"),1.25))
+        p.setPen(QPen(QColor("#dce2e7"),1.25))
         p.setBrush(QColor("#ffffff"))
         p.drawRoundedRect(QRectF(13,152,150,49),24,24)
         for i,x in enumerate((38,88,138)):
             active=i==1 and listening
             if self.hover==i or active:
-                p.setBrush(QColor("#232323" if active else "#eeeeee"))
+                p.setBrush(QColor("#0785ed" if active else "#e5f2ff"))
                 p.drawEllipse(QPoint(x,176),19,19)
-            p.setPen(QPen(QColor("#ffffff" if active else "#303030"),1.8,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
+            p.setPen(QPen(QColor("#ffffff" if active else "#2d4157"),1.8,Qt.SolidLine,Qt.RoundCap,Qt.RoundJoin))
             p.setBrush(Qt.NoBrush)
             if i==0:
                 path=QPainterPath()
@@ -176,11 +176,11 @@ class Pet(QWidget):
                 p.drawLine(138,166,138,167)
                 p.drawArc(135,181,6,5,180*16,180*16)
             p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#e6e6e6"))
+        p.setBrush(QColor("#e2e7ed"))
         for x in (63,113):
             p.drawRect(x,166,1,21)
         if self.count:
-            p.setBrush(QColor("#2764cb"))
+            p.setBrush(QColor("#0878dc"))
             p.setPen(QPen(Qt.white,1))
             p.drawEllipse(QPoint(149,166),9,9)
             p.setFont(QFont("Segoe UI",8,QFont.Bold))
@@ -266,4 +266,3 @@ class Pet(QWidget):
         self.hint.close()
         self.close()
         QApplication.quit()
-

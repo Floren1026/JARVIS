@@ -6,7 +6,7 @@ from unittest.mock import patch
 from threading import Event
 import time
 from jarvis.ui.desktop import Panel, QApplication, Qt
-from jarvis.ui.reminder_page import ReminderPage
+from jarvis.ui.pages.reminder import ReminderPage
 from jarvis.core import identity, reminders as r
 from jarvis.voice.speech import Speaker
 from jarvis.engines.connection import ConnectionIssue
